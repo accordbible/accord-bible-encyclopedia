@@ -16,14 +16,24 @@ A brand-new, exhaustive, **100% freshly authored** (~17.5 million words, **0% 19
 |---|---:|---:|---|
 | [`ABE.tsv.zip`](./ABE.tsv.zip) | **44.81 MB** zipped · **140.19 MB** unzipped | **16,911** | Master encyclopedia dataset (structured metadata + complete uncapped scholarly HTML articles), zipped to stay under the GitHub 100 MB upload limit |
 | [`ABE.data.zip`](./ABE.data.zip) | **46.55 MB** zipped · **153.38 MB** unzipped | **16,911** (`ABE`) / **18,858** (`ABE_INDEX`) | BibleMate-ready SQLite database with clickable `<ref onclick="bcv(...)">` Scripture links and `<ref onclick='searchEntry("ABE", "...")'>` cross-references, zipped to stay under the GitHub 100 MB upload limit |
-| [`encyclopedia_index.tsv`](./encyclopedia_index.tsv) | **7.17 MB** | **16,911** | Master canonical topic & verse-lookup index with `References` (strict single-verse tuple lists) & `Passages` (compact ranges), aliases, v7 name data, GPS coordinates, and relationship counts |
-| [`SHA256SUMS.txt`](./SHA256SUMS.txt) | — | — | SHA-256 checksums for the three deliverables above |
+| [`encyclopedia_index.tsv`](./encyclopedia_index.tsv) | **7.17 MB** | **16,911** | Master English canonical topic & verse-lookup index with `References` (strict single-verse tuple lists) & `Passages` (compact ranges), aliases, v7 name data, GPS coordinates, and relationship counts |
+| [`ABE-TC.tsv.zip`](./ABE-TC.tsv.zip) | **50.83 MB** zipped · **135.69 MB** unzipped | **16,911** | Master Traditional Chinese encyclopedia (`同心聖經百科全書`, 100% translated, verbatim **ABT-TC** quotes, v7 `ABT_TC` standardized names) |
+| [`ABE-TC.data.zip`](./ABE-TC.data.zip) | **53.51 MB** zipped · **151.59 MB** unzipped | **16,911** (`ABE`) / **35,769** (`ABE_INDEX`) | BibleMate-ready Traditional Chinese SQLite database with Chinese `bcv(...)` labels, `searchEntry("ABE-TC", ...)` links, and TC/EN/alias lookup index |
+| [`encyclopedia_index_tc.tsv`](./encyclopedia_index_tc.tsv) | **7.40 MB** | **16,911** | Master Traditional Chinese canonical topic & verse-lookup index (`Headword_TC`, `Headword_EN`, `Category_TC`, `References`, `Passages_TC`) |
+| [`ABE-SC.tsv.zip`](./ABE-SC.tsv.zip) | **50.65 MB** zipped · **135.69 MB** unzipped | **16,911** | Master Simplified Chinese encyclopedia (`同心圣经百科全书`, converted from `ABE-TC` via OpenCC `t2s`, verbatim **ABT-SC** quotes, v7 `ABT_SC` standardized names) |
+| [`ABE-SC.data.zip`](./ABE-SC.data.zip) | **53.31 MB** zipped · **151.59 MB** unzipped | **16,911** (`ABE`) / **35,769** (`ABE_INDEX`) | BibleMate-ready Simplified Chinese SQLite database with Simplified Chinese `bcv(...)` labels, `searchEntry("ABE-SC", ...)` links, and SC/EN/alias lookup index |
+| [`encyclopedia_index_sc.tsv`](./encyclopedia_index_sc.tsv) | **7.40 MB** | **16,911** | Master Simplified Chinese canonical topic & verse-lookup index (`Headword_SC`, `Headword_EN`, `Category_SC`, `References`, `Passages_SC`) |
+| [`SHA256SUMS.txt`](./SHA256SUMS.txt) | — | — | SHA-256 checksums for all nine deliverables above |
 
-> **Unzipping:** the two large deliverables are stored as zip archives. Extract before use:
+> **Unzipping:** the large deliverables are stored as zip archives. Extract before use:
 >
 > ```bash
 > unzip ABE.tsv.zip        # -> ABE.tsv
 > unzip ABE.data.zip       # -> ABE.data
+> unzip ABE-TC.tsv.zip     # -> ABE-TC.tsv
+> unzip ABE-TC.data.zip    # -> ABE-TC.data
+> unzip ABE-SC.tsv.zip     # -> ABE-SC.tsv
+> unzip ABE-SC.data.zip    # -> ABE-SC.data
 > ```
 
 ---
@@ -87,6 +97,26 @@ Every single one of the **16,911** entries was freshly authored across six schol
 - Step 1 (Index, Gap Topics & Dossiers): [`scripts/build_abe_v2_index.py`](./scripts/build_abe_v2_index.py)
 - Step 2 (Resumable Full-Corpus Authoring Workflow): [`scripts/abe_author_workflow.py`](./scripts/abe_author_workflow.py) → checkpoint DB `scripts/abe_pipeline.sqlite`
 - Step 3 (Final Assembler & Auditor): [`scripts/assemble_abe_v2.py`](./scripts/assemble_abe_v2.py) & [`scripts/audit_abe_v2.py`](./scripts/audit_abe_v2.py)
+- Traditional Chinese Translation, Assembly & Audit (`ABE-TC`): [`scripts/abe_translate_tc_workflow.py`](./scripts/abe_translate_tc_workflow.py), [`scripts/assemble_abe_tc.py`](./scripts/assemble_abe_tc.py), [`scripts/audit_abe_tc.py`](./scripts/audit_abe_tc.py)
+- Simplified Chinese Conversion & Audit (`ABE-SC` via OpenCC `t2s`): [`scripts/build_abe_sc.py`](./scripts/build_abe_sc.py), [`scripts/audit_abe_sc.py`](./scripts/audit_abe_sc.py)
+
+---
+
+### Traditional Chinese (`ABE-TC` / 同心聖經百科全書) Audit — 100% PASS
+
+- **Row Parity**: `encyclopedia_index_tc.tsv` (16,911) == `ABE-TC.tsv` (16,911) == `ABE-TC.data` (16,911; `ABE_INDEX`: 35,769 TC + EN + alias rows).
+- **100% Translated (`0` Pending)**: Tier 1 median **3,391** chars (mean 3,380, max 7,911); Tier 2 median **2,551** chars (mean 2,612); Tier 3 median **2,617** chars (mean 2,659).
+- **`bible-names v7` `ABT_TC` Standardization**: `2,753 / 2,753` (`100.0%`, `mismatches=0`).
+- **Verbatim ABT-TC Quotations**: `137,604` verbatim verse quotations across `16,890` entries.
+- **HTML & Link Integrity**: `85,494` `<ref onclick="bcv(...)">` links (**0 invalid**), `99,015` `<ref onclick='searchEntry("ABE-TC", "...")'>` internal links (**0 broken**), **0** leftover English `searchEntry("ABE", ...)` links.
+
+### Simplified Chinese (`ABE-SC` / 同心圣经百科全书) Audit — 100% PASS
+
+- **Row Parity**: `encyclopedia_index_sc.tsv` (16,911) == `ABE-SC.tsv` (16,911) == `ABE-SC.data` (16,911; `ABE_INDEX`: 35,769 SC + EN + alias rows).
+- **100% Converted via OpenCC `t2s` (`0` Pending)**: Tier 1 median **3,391** chars (mean 3,380, max 7,911); Tier 2 median **2,551** chars (mean 2,612); Tier 3 median **2,617** chars (mean 2,659).
+- **`bible-names v7` `ABT_SC` Standardization**: `2,753 / 2,753` (`100.0%`, `mismatches=0`) vs. `t2s(ABT_TC)`.
+- **Verbatim ABT-SC Quotations**: `16,890` entries with **ABT-SC** (`同心圣经译本（中文简体版）`) verse quotations.
+- **HTML & Link Integrity**: `85,494` `<ref onclick="bcv(...)">` links (**0 invalid**), `99,015` `<ref onclick='searchEntry("ABE-SC", "...")'>` internal links (**0 broken**), **0** leftover `ABE-TC`/`ABE` links, **0** leftover `ABT-TC` labels, exact tag parity (`<heb>`: 2,505, `<grk>`: 426).
 
 > **Note:** the scripts were run against local, non-bundled source databases
 > (`exlb3.data`, `biblePeople.data`, `dictionary.data`, `encyclopedia.data`,

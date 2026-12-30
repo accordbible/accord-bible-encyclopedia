@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+"""
+100% Automated Audit of ABE-TC (Traditional Chinese Accord Bible Encyclopedia).
+
+Checks:
+  1. Row parity: encyclopedia_index_tc.tsv == ABE-TC.tsv == ABE-TC.data (ABE table).
+  2. 100% translated (0 Pending entries).
+  3. 100% exact ABT_TC headword parity for all 2,753 ABT_EN names in name_categories.tsv.
+  4. 100% BCV validity against tc_translation.tsv (ABT-TC).
+  5. 0 broken internal searchEntry("ABE-TC", "...") links.
+  6. 0 leftover English searchEntry("ABE", ...) links.
+  7. Character-count distribution by Tier & zero empty HTML.
+"""
+
+import ast
+import csv
+import html
+import re
+import sqlite3
+import statistics
+import sys
+from collections import Counter
+from pathlib import Path
+
+csv.field_size_limit(sys.maxsize)
+
+WORKSPACE = Path("/home/eliran/dev/biblematedata-data-custom")
+ENC_DIR = WORKSPACE / "Encyclopedia"
+ABT_TC_TSV = Path(
+    "/home/eliran/dev/LXX-Rahlfs-1935/29_Traditional_Chinese_Translation_HebrewOT_GreekNT_Gemini/outputs/tc_translation.tsv"
+)
+V7_CATEGORIES = Path("/home/eliran/dev/bible-names/v7_additional_features/name_categories.tsv")
+
+
+def main():
+    abt_tc = set()
+    with open(ABT_TC_TSV, encoding="utf-8") as f:
+        r = csv.reader(f, delimiter="\t")
+        next(r)
+        for row in r:
+            abt_tc.add((int(row[0]), int(row[1]), int(row[2])))
+
+    v7_en_to_tc = {}
+    with open(V7_CATEGORIES, encoding="utf-8") as f:
+        for r in csv.DictReader(f, delimiter="\t"):
+            en = (r.get("ABT_EN") or "").strip()
+            tc = (r.get("ABT_TC") or "").strip()
+            if en and tc and en not in v7_en_to_tc:
+                v7_en_to_tc[en] = tc
+
+    idx_rows = list(csv.DictReader(open(ENC_DIR / "encyclopedia_index_tc.tsv", encoding="utf-8"), delimiter="\t"))
+    abe_rows = list(csv.DictReader(open(ENC_DIR / "ABE-TC.tsv", encoding="utf-8"), delimiter="\t"))
+
+    conn = sqlite3.connect(str(ENC_DIR / "ABE-TC.data"))
+    db_cnt = conn.execute("SELECT COUNT(*) FROM ABE").fetchone()[0]
+    db_idx_cnt = conn.execute("SELECT COUNT(*) FROM ABE_INDEX").fetchone()[0]
+    conn.close()
+
+    valid_hw_tc = {r["Headword_TC"] for r in abe_rows}
+    en_to_hw_tc = {r["Headword_EN"]: r["Headword_TC"] for r in abe_rows}
+
+    v7_mismatch = []
+    for en, expected_tc in v7_en_to_tc.items():
+        got = en_to_hw_tc.get(en)
+        if got != expected_tc:
+            v7_mismatch.append((en, expected_tc, got))
+
+    modes = Counter()
+    cc_by_tier = {1: [], 2: [], 3: []}
+    empty_html = 0
+    invalid_bcv = 0
+    total_bcv = 0
+    broken_internal = 0
+    total_internal = 0
+    leftover_en_link = 0
+    with_abt_q = 0
+
+    for r in abe_rows:
+        modes[r["AuthoredMode"]] += 1
+        cc_by_tier[int(r["Tier"])].append(int(r["CharCount"]))
+        ch = r["ContentHTML"]
+        if not ch or len(ch) < 80:
+            empty_html += 1
+        if "同心聖經譯本 ABT-TC" in ch:
+            with_abt_q += 1
+        if 'searchEntry("ABE",' in ch:
+            leftover_en_link += 1
+
+        for m in re.finditer(r'bcv\((\d+),(\d+),(\d+)(?:,(\d+),(\d+))?\)', ch):
+            total_bcv += 1
+            b, c1, v1 = int(m.group(1)), int(m.group(2)), int(m.group(3))
+            if (b, c1, v1) not in abt_tc:
+                invalid_bcv += 1
+            if m.group(4) and m.group(5):
+                c2, v2 = int(m.group(4)), int(m.group(5))
+                if (b, c2, v2) not in abt_tc:
+                    invalid_bcv += 1
+
+        for m in re.finditer(r'searchEntry\("ABE-TC",\s*"([^"]+)"\)', ch):
+            total_internal += 1
+            target = html.unescape(m.group(1).replace("\\'", "'").replace("\\\\", "\\"))
+            if target not in valid_hw_tc:
+                broken_internal += 1
+
+    print("=== ACCORD BIBLE ENCYCLOPEDIA (ABE-TC) FULL AUDIT ===")
+    print(f"  Row parity:      index={len(idx_rows)}, ABE-TC.tsv={len(abe_rows)}, ABE-TC.data={db_cnt} (ABE_INDEX={db_idx_cnt})")
+    print(f"  AuthoredMode:    {dict(modes)}")
+    print(f"  v7 ABT_TC match: {len(v7_en_to_tc) - len(v7_mismatch)}/{len(v7_en_to_tc)} (mismatches={len(v7_mismatch)} {v7_mismatch[:5]})")
+    for t in (1, 2, 3):
+        cs = cc_by_tier[t]
+        print(f"  Tier {t} chars:    n={len(cs)}, median={int(statistics.median(cs))}, mean={int(statistics.mean(cs))}, min={min(cs)}, max={max(cs)}")
+    print(f"  HTML links:      bcv_links={total_bcv} (invalid={invalid_bcv}), internal_TC_links={total_internal} (broken={broken_internal}), leftover_EN_links={leftover_en_link}")
+    print(f"  Enrichments:     with_ABT_TC_quotes={with_abt_q}, empty_html={empty_html}")
+
+    ok = (
+        len(idx_rows) == len(abe_rows) == db_cnt
+        and modes.get("Pending", 0) == 0
+        and len(v7_mismatch) == 0
+        and invalid_bcv == 0
+        and broken_internal == 0
+        and leftover_en_link == 0
+        and empty_html == 0
+    )
+    print("  OVERALL STATUS:", "PASS (100% CLEAN)" if ok else "FAIL — SEE ABOVE")
+
+
+if __name__ == "__main__":
+    main()
