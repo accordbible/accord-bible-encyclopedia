@@ -126,6 +126,24 @@ Every single one of the **16,911** entries was freshly authored across six schol
 > sources; the committed zip archives and `encyclopedia_index.tsv` are the
 > final, verified outputs.
 
+---
+
+## AccordBible App Optimization (`abe_index.sqlite`)
+
+In **AccordBible** (Desktop, Web, and Mobile), `ABE.data`, `ABE-TC.data`, and `ABE-SC.data` are paired with a single unified runtime index — **`abe_index.sqlite`** (built by `accordbible/desktop/scripts/build_abe_index.py`) — which eliminates runtime dependencies on all five legacy databases (`dictionary.data`, `encyclopedia.data`, `exlb3.data`, `indexes2.sqlite`, and `biblePeople.data`, saving ~30+ MB compressed):
+
+| Table in `abe_index.sqlite` | Rows | Sources & Purpose |
+|---|---:|---|
+| `entries` | 16,911 | Unified EN/TC/SC headwords (standardized to `bible-names v7`), categories, tiers, Strong's, cleaned coordinates, and crosswalk IDs |
+| `aliases` | 61,708 | Normalized multilingual headwords, pre-v7 spellings, and legacy aliases |
+| `legacy_map` | 7,914 | Complete `BP*`, `BL*`, and Strong's (`H*`/`G*`) → `ABE*` crosswalk |
+| `verse_index` | 288,047 | Single-verse reverse index merged from `encyclopedia_index.tsv` + `word_name_map_master_v7.tsv` |
+| `locations` | 1,294 | Clean numeric `(lat, lng)` + v7 EN/TC/SC names keyed by `abe_id` — powers **Maps** & **Journey** directly |
+| `people` / `people_occurrences` / `people_relationships` | 3,086 / 45,069 / 12,099 | Disambiguated historical individuals (100% of named people — 3,072 — linked to `abe_id`, v7 spellings) powering **Relationships (Family Tree)** and **Scope People Graphs** |
+| `curated_topics` / `curated_topic_verses` | 60 / 600 | Guided trilingual topical studies from `04_topical_index` (6 domains, 180 cross-topic links, direct `Infographics` & `Atlas` visual links) powering the **`Topics`** mode and **Passage-sync topic chips** in `EncyclopediaTool.vue` |
+
+- **Runtime Scripture Linking**: AccordBible parses inline Scripture references at read time (`linkABEContent`), keeping `ABE*.data` compact while ensuring every verse citation in article prose is clickable.
+
 ## Credits
 
 Curated and directed by [Eliran Wong](https://github.com/eliranwong) (黃以樂牧師), assisted by multiple AI models across fresh authoring, data consolidation, auditing, and documentation.
